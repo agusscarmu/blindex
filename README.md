@@ -41,6 +41,8 @@ En un minuto queda en `https://<tu-usuario>.github.io/blindex/`.
 
 La primera vez que la abrís queda guardada y después funciona sin conexión.
 
+Cuando hay una versión nueva, la app la baja en segundo plano al abrirla (o al volver a ella) con conexión y se recarga sola estando en el inicio. Si la actualización llega a mitad de una rutina o de la carga de un resultado, espera a que vuelvas al inicio.
+
 ## Uso del reproductor
 
 - En una rutina, tocá un ejercicio para ver su animación y cómo hacerlo.
@@ -62,6 +64,8 @@ npm run icons     # regenera los íconos desde la figura
 ```
 
 **Importante:** después de modificar cualquier archivo de la app corré `npm run sw`. La versión del service worker es un hash del contenido, y así el celular descarga la actualización. Si te lo olvidás, `npm test` falla y te avisa.
+
+La decisión de cuándo recargar para aplicar una actualización está en `js/core/update.js`.
 
 - `http://localhost:8765/dev/galeria.html` muestra todas las animaciones.
 - `http://localhost:8765/dev/galeria.html?frames` muestra los keyframes de cada ejercicio en fila.

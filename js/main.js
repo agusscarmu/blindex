@@ -9,6 +9,7 @@ import { matchRoutineView } from './views/match-routine.js';
 import { matchPlayView } from './views/match-play.js';
 import { matchResultView } from './views/match-result.js';
 import { matchSummaryView } from './views/match-summary.js';
+import { createUpdater } from './core/update.js';
 
 route('', homeView);
 
@@ -33,5 +34,18 @@ startRouter(document.getElementById('app'));
 // En local solo se registra con ?sw, para no cachear mientras se desarrolla.
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 if ('serviceWorker' in navigator && (!isLocal || location.search.includes('sw'))) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const sw = navigator.serviceWorker;
+  let registration = null;
+  // Cuando termina de bajar una versión nueva, la app se recarga sola estando
+  // en el inicio (ver js/core/update.js).
+  const updater = createUpdater({
+    hadController: !!sw.controller,
+    isHome: () => ['', '#', '#/'].includes(location.hash),
+    reload: () => location.reload(),
+    check: () => registration?.update().catch(() => {}),
+  });
+  sw.addEventListener('controllerchange', () => updater.onControllerChange());
+  window.addEventListener('hashchange', () => updater.onNavigate());
+  document.addEventListener('visibilitychange', () => updater.onVisibility(document.visibilityState === 'visible'));
+  sw.register('./sw.js').then(reg => { registration = reg; }).catch(() => {});
 }

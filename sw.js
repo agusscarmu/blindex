@@ -2,7 +2,7 @@
 // ARCHIVO GENERADO por dev/build-sw.mjs (npm run sw): no editar a mano.
 // VERSION es un hash del contenido: cualquier cambio fuerza la actualización.
 
-const VERSION = 'blindex-a1deb886ba';
+const VERSION = 'blindex-676af842d7';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   './js/core/match.js',
   './js/core/steps.js',
   './js/core/storage.js',
+  './js/core/update.js',
   './js/core/wakelock.js',
   './js/data/exercises.js',
   './js/data/routines.js',
