@@ -6,8 +6,9 @@ import { clock } from '../core/format.js';
 import { AUDIO_MODES, beep, say, stopVoice, unlockAudio } from '../core/audio.js';
 import { keepAwake, releaseAwake } from '../core/wakelock.js';
 import { addSession, getSetting, setSetting } from '../core/storage.js';
+import { afterRoutine, inFlow } from '../core/flow.js';
 import { animatedFigure } from '../figure/render.js';
-import { html, go } from '../router.js';
+import { html, go, goBack } from '../router.js';
 import { ICONS } from './icons.js';
 
 const SIDE_LABEL = { 1: 'Lado derecho', 2: 'Lado izquierdo' };
@@ -17,7 +18,7 @@ export function playerView({ id }) {
   const routine = ROUTINES_BY_ID[id];
   if (!routine) { go(''); return null; }
 
-  const steps = buildSteps(routine, EXERCISES_BY_ID);
+  const steps = buildSteps(routine, EXERCISES_BY_ID, routine.timing);
   const engine = createEngine(steps);
   const total = steps.reduce((s, x) => s + x.dur, 0);
 
@@ -38,7 +39,7 @@ export function playerView({ id }) {
         <button class="sound-btn" data-act="sound"></button>
       </header>
       <div class="segments">
-        ${routine.items.map(it => `<span class="seg-${EXERCISES_BY_ID[it.ex].phase}"><i></i></span>`).join('')}
+        ${routine.items.map(it => `<span class="phase-${EXERCISES_BY_ID[it.ex].phase}"><i></i></span>`).join('')}
       </div>
       <div class="stage" data-act="toggle">
         <div class="stage-inner">
@@ -75,6 +76,7 @@ export function playerView({ id }) {
 
   let audioMode = getSetting('audio', 'voz');
   let fig = null, figExId = null, raf = 0, skipped = 0;
+  let leaving = false; // la salida ya fue decidida (terminó o confirmó salir)
   const startedAt = Date.now();
 
   const speak = text => { if (audioMode === 'voz') say(text); };
@@ -90,14 +92,14 @@ export function playerView({ id }) {
     const ex = EXERCISES_BY_ID[step.exId];
     const working = step.kind === 'work';
 
-    el.classList.remove('phase-activar', 'phase-movilidad', 'phase-potencia');
+    el.classList.remove(...Object.keys(PHASES).map(p => `phase-${p}`));
     el.classList.add(`phase-${ex.phase}`);
     el.classList.toggle('is-prep', !working);
 
     ui.count.textContent = `${step.exIndex + 1} / ${routine.items.length}`;
     ui.kicker.textContent =
       step.kind === 'switch' ? 'Cambiá de lado'
-      : step.kind === 'prep' ? (index === 0 ? 'Prepárate' : 'Siguiente')
+      : step.kind === 'prep' ? (index === 0 ? 'Preparate' : 'Siguiente')
       : PHASES[ex.phase].name;
     ui.name.textContent = ex.name;
     ui.cue.textContent = ex.cue;
@@ -133,11 +135,17 @@ export function playerView({ id }) {
   }
 
   function finish() {
+    leaving = true;
     cancelAnimationFrame(raf);
-    addSession({ routine: routine.id, seconds: Math.round((Date.now() - startedAt) / 1000), skipped });
+    const session = {
+      routine: routine.id, kind: routine.kind,
+      seconds: Math.round((Date.now() - startedAt) / 1000), skipped,
+    };
+    addSession(session);
     sound('done');
-    speak('¡Listo! A jugar.');
-    go(`listo/${routine.id}`);
+    speak(routine.kind === 'estiramiento' ? 'Estiramiento completo.' : '¡Listo! A jugar.');
+    // Si la rutina es parte de un partido, el flujo decide qué pantalla sigue.
+    go(afterRoutine(routine, session), { replace: true });
   }
 
   function render() {
@@ -182,7 +190,13 @@ export function playerView({ id }) {
     } else if (name === 'close') {
       const wasRunning = engine.state().running;
       engine.pause();
-      if (confirm('¿Salir de la entrada en calor?')) return go(`rutina/${routine.id}`);
+      if (confirm('¿Salir de la rutina?')) {
+        leaving = true;
+        // Vuelve al detalle de la rutina: reemplazando si es parte de un partido,
+        // con "atrás" si es una rutina suelta (así no queda duplicada en el historial).
+        const detail = `rutina/${routine.id}`;
+        return inFlow(routine) ? go(detail, { replace: true }) : goBack(detail);
+      }
       if (wasRunning) engine.resume();
     }
     render();
@@ -208,11 +222,21 @@ export function playerView({ id }) {
 
   return {
     el,
+    // Con el "atrás" del sistema a mitad de la rutina se pide confirmación,
+    // igual que con la X. Si no confirma, la rutina sigue donde estaba.
+    beforeLeave() {
+      if (leaving || engine.state().done) return true;
+      const wasRunning = engine.state().running;
+      engine.pause();
+      const ok = confirm('¿Salir de la rutina?');
+      if (!ok && wasRunning) engine.resume();
+      return ok;
+    },
     destroy() {
       cancelAnimationFrame(raf);
       fig?.stop();
       releaseAwake();
-      stopVoice();
+      if (!engine.state().done) stopVoice(); // al terminar, la frase final se deja sonar
       document.removeEventListener('keydown', onKey);
     },
   };

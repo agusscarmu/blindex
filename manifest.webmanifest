@@ -1,7 +1,7 @@
 {
   "name": "Blindex · Pádel",
   "short_name": "Blindex",
-  "description": "Entrada en calor guiada para pádel: activación, movilidad y gestos de juego.",
+  "description": "Tu partido de pádel de punta a punta: entrada en calor guiada, resultado por sets y estiramiento.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

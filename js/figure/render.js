@@ -57,6 +57,8 @@ let uidCounter = 0;
 export function createFigure(exercise, { arrows = true, className = '', viewBox = `0 0 ${VIEW.w} ${VIEW.h}` } = {}) {
   const uid = ++uidCounter;
   const { view } = exercise.anim;
+  // anim.halo: contorno fijo en los brazos, para poses que cruzan el cuerpo.
+  const forceHalo = !!exercise.anim.halo;
   const svg = el('svg', {
     viewBox,
     class: `figure ${className}`.trim(),
@@ -76,9 +78,13 @@ export function createFigure(exercise, { arrows = true, className = '', viewBox 
   const parts = {
     farArm: limb('fig-far'), farLeg: limb('fig-far'),
     nearArm: limb(''), nearLeg: limb(''),
-    torso: view === 'front' ? el('polygon', { class: 'fig-torso-front' }) : el('line', { class: 'fig-torso' }),
+    // Contorno del color del fondo: separa un brazo del torso cuando pasa por delante.
+    nearHalo: limb('fig-halo'), farHalo: limb('fig-halo'),
+    // De perfil el torso es un triángulo hombros-pelvis: sin rotación se ve
+    // como una línea y al girar se ensancha (el pecho se abre hacia el observador).
+    torso: el('polygon', { class: view === 'front' ? 'fig-torso-front' : 'fig-torso' }),
     neck: el('line', { class: 'fig-neck' }),
-    head: el('circle', { r: SEG.head, class: 'fig-head' }),
+    head: el('circle', { r: SEG.head, class: forceHalo ? 'fig-head fig-head-halo' : 'fig-head' }),
   };
   let paddle = null;
   if (exercise.paddle) {
@@ -104,8 +110,8 @@ export function createFigure(exercise, { arrows = true, className = '', viewBox 
   function draw(pose) {
     const j = computeJoints(pose, view);
     const aBehind = j.depthA < 0;
-    const armA = pts(j.shoulderA, j.elbowA, j.handA);
-    const armB = pts(j.shoulderB, j.elbowB, j.handB);
+    const armA = pts(j.shoulderA, j.elbowA, j.handA, ...(j.tipA ? [j.tipA] : []));
+    const armB = pts(j.shoulderB, j.elbowB, j.handB, ...(j.tipB ? [j.tipB] : []));
     const legA = pts(j.hipA, j.kneeA, j.ankleA, j.toeA);
     const legB = pts(j.hipB, j.kneeB, j.ankleB, j.toeB);
 
@@ -115,27 +121,51 @@ export function createFigure(exercise, { arrows = true, className = '', viewBox 
       parts.farArm.setAttribute('points', armB);
       parts.farLeg.setAttribute('points', legB);
       parts.nearArm.setAttribute('points', armA);
+      parts.nearHalo.setAttribute('points', armA);
+      parts.farHalo.setAttribute('points', armB);
       parts.nearLeg.setAttribute('points', legA);
-      order.push(parts.farArm, parts.farLeg, parts.torso, parts.neck, parts.head, parts.nearLeg, parts.nearArm);
+      // Con el tronco girado hacia el observador, el brazo lejano pasa adelante.
+      const farArmFront = j.depthB > 0;
+      // El contorno solo hace falta con el tronco girado (pecho de frente).
+      const twisting = forceHalo || Math.hypot(j.shoulderB.x - j.shoulderA.x, j.shoulderB.y - j.shoulderA.y) > 1;
+      const halo = h => (twisting ? [h] : []);
+      order.push(
+        ...(farArmFront ? [] : [parts.farArm]), parts.farLeg, parts.torso, parts.neck, parts.head,
+        ...(farArmFront ? [...halo(parts.farHalo), parts.farArm] : []), parts.nearLeg, ...halo(parts.nearHalo), parts.nearArm,
+      );
     } else {
       parts.farLeg.setAttribute('points', legA);
       parts.nearLeg.setAttribute('points', legB);
       parts.farLeg.classList.remove('fig-far');
-      const backArm = aBehind ? armA : armB;
-      const frontArm = aBehind ? armB : armA;
-      const twisting = Math.abs(j.depthA) > 0.05;
-      parts.farArm.setAttribute('points', backArm);
-      parts.farArm.classList.toggle('fig-far', twisting);
-      parts.nearArm.setAttribute('points', frontArm);
-      order.push(parts.farArm, parts.farLeg, parts.nearLeg, parts.torso, parts.neck, parts.head, parts.nearArm);
+      const turned = Math.abs(j.depthA) > 0.05;
+      if (forceHalo && !turned) {
+        // Los dos brazos por delante del cuerpo, con contorno. anim.halo: 'B'
+        // deja el brazo B arriba; cualquier otro valor, el A.
+        const bOnTop = exercise.anim.halo === 'B';
+        const under = bOnTop ? armA : armB, over = bOnTop ? armB : armA;
+        parts.farArm.setAttribute('points', under);
+        parts.farHalo.setAttribute('points', under);
+        parts.farArm.classList.remove('fig-far');
+        parts.nearArm.setAttribute('points', over);
+        parts.nearHalo.setAttribute('points', over);
+        // La cabeza va arriba de todo: los brazos que suben pasan por detrás.
+        order.push(parts.farLeg, parts.nearLeg, parts.torso, parts.neck,
+          parts.farHalo, parts.farArm, parts.nearHalo, parts.nearArm, parts.head);
+      } else {
+        const backArm = aBehind ? armA : armB;
+        const frontArm = aBehind ? armB : armA;
+        parts.farArm.setAttribute('points', backArm);
+        parts.farArm.classList.toggle('fig-far', turned);
+        parts.nearArm.setAttribute('points', frontArm);
+        parts.nearHalo.setAttribute('points', frontArm);
+        order.push(parts.farArm, parts.farLeg, parts.nearLeg, parts.torso, parts.neck, parts.head,
+          ...(turned ? [parts.nearHalo] : []), parts.nearArm);
+      }
     }
 
-    if (view === 'front') {
-      parts.torso.setAttribute('points', pts(j.shoulderA, j.shoulderB, j.hipB, j.hipA));
-    } else {
-      parts.torso.setAttribute('x1', j.pelvis.x); parts.torso.setAttribute('y1', -j.pelvis.y);
-      parts.torso.setAttribute('x2', j.top.x); parts.torso.setAttribute('y2', -j.top.y);
-    }
+    parts.torso.setAttribute('points', view === 'front'
+      ? pts(j.shoulderA, j.shoulderB, j.hipB, j.hipA)
+      : pts(j.shoulderA, j.shoulderB, j.pelvis));
     parts.neck.setAttribute('x1', j.top.x); parts.neck.setAttribute('y1', -j.top.y);
     parts.neck.setAttribute('x2', j.neckEnd.x); parts.neck.setAttribute('y2', -j.neckEnd.y);
     parts.head.setAttribute('cx', j.head.x); parts.head.setAttribute('cy', -j.head.y);

@@ -1,11 +1,11 @@
 import { ROUTINES_BY_ID } from '../data/routines.js';
 import { EXERCISES_BY_ID, PHASES } from '../data/exercises.js';
-import { routineDuration } from '../core/steps.js';
 import { minutesLabel } from '../core/format.js';
 import { unlockAudio } from '../core/audio.js';
 import { staticFigure, animatedFigure } from '../figure/render.js';
-import { html, esc, go } from '../router.js';
-import { phaseBar, durLabel } from './common.js';
+import { inFlow, currentRoute } from '../core/flow.js';
+import { html, esc, go, goBack } from '../router.js';
+import { phaseBar, durLabel, routineSeconds, BACK_BUTTON, wireBack } from './common.js';
 import { ICONS } from './icons.js';
 
 export function routineView({ id }) {
@@ -15,12 +15,12 @@ export function routineView({ id }) {
   const el = html(`
     <div class="view routine">
       <nav class="topbar">
-        <a class="icon-btn" href="#/" aria-label="Volver">${ICONS.back}</a>
+        ${BACK_BUTTON}
       </nav>
       <section class="routine-hero">
         <h1>${esc(routine.name)}</h1>
         <p class="lead">${esc(routine.description)}</p>
-        <p class="meta">${minutesLabel(routineDuration(routine, EXERCISES_BY_ID))} · ${routine.items.length} ejercicios</p>
+        <p class="meta">${minutesLabel(routineSeconds(routine))} · ${routine.items.length} ejercicios</p>
         ${phaseBar(routine)}
       </section>
       <div class="groups"></div>
@@ -91,12 +91,15 @@ export function routineView({ id }) {
   sheet.addEventListener('close', () => { sheetFig?.stop(); sheetFig = null; });
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
 
+  // Dentro de un partido, esta pantalla reemplaza a la del paso del flujo.
+  const flow = inFlow(routine);
+  wireBack(el, () => (flow ? go(currentRoute(), { replace: true }) : goBack(`rutinas/${routine.kind}`)));
   el.addEventListener('click', e => {
     const row = e.target.closest('[data-ex]');
     if (row) return openSheet(EXERCISES_BY_ID[row.dataset.ex]);
     if (e.target.closest('[data-act="start"]')) {
       unlockAudio(); // tiene que ocurrir dentro del gesto (iOS)
-      go(`jugar/${routine.id}`);
+      go(`jugar/${routine.id}`, { replace: flow });
     }
   });
 

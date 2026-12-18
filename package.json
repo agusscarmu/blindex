@@ -2,7 +2,7 @@
   "name": "blindex",
   "private": true,
   "type": "module",
-  "description": "Entrada en calor guiada para pádel (PWA estática)",
+  "description": "Blindex: app de pádel para el partido completo (PWA estática)",
   "scripts": {
     "test": "node --test",
     "sw": "node dev/build-sw.mjs",

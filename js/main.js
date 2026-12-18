@@ -1,13 +1,31 @@
 import { route, startRouter } from './router.js';
 import { homeView } from './views/home.js';
+import { routineListView } from './views/routines.js';
 import { routineView } from './views/routine.js';
 import { playerView } from './views/player.js';
 import { doneView } from './views/done.js';
+import { matchSetupView } from './views/match-setup.js';
+import { matchRoutineView } from './views/match-routine.js';
+import { matchPlayView } from './views/match-play.js';
+import { matchResultView } from './views/match-result.js';
+import { matchSummaryView } from './views/match-summary.js';
 
 route('', homeView);
+
+// Rutinas (sueltas o como parte de un partido)
+route('rutinas/:kind', routineListView);
 route('rutina/:id', routineView);
 route('jugar/:id', playerView);
 route('listo/:id', doneView);
+
+// Partido
+route('partido/nuevo', matchSetupView);
+route('partido/calor', matchRoutineView('calor'));
+route('partido/juego', matchPlayView);
+route('partido/resultado', matchResultView);
+route('partido/resultado/:id', matchResultView);
+route('partido/estirar', matchRoutineView('estiramiento'));
+route('partido/resumen/:id', matchSummaryView);
 
 startRouter(document.getElementById('app'));
 

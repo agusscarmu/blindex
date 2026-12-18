@@ -14,6 +14,10 @@ export const PHASES = {
   activar: { name: 'Activación', short: 'Activar' },
   movilidad: { name: 'Movilidad', short: 'Movilidad' },
   potencia: { name: 'Potencia', short: 'Potencia' },
+  // Estiramiento
+  inferior: { name: 'Piernas', short: 'Piernas' },
+  tronco: { name: 'Tronco', short: 'Tronco' },
+  superior: { name: 'Brazos y hombros', short: 'Brazos' },
 };
 
 const swapLimbs = pose => ({ ...pose, aA: pose.aB, aB: pose.aA, lA: pose.lB, lB: pose.lA });
@@ -240,17 +244,17 @@ export const EXERCISES = [
     sides: true,
     steps: [
       'Paso largo adelante y bajá hasta que la rodilla de atrás casi toque el piso.',
-      'Girá el tronco hacia la pierna de adelante, abriendo los brazos.',
+      'Con los brazos estirados adelante, girá el tronco hacia la pierna de adelante.',
       'Volvé al centro y repetí con control.',
     ],
+    arrow: { type: 'rotate', y: 84 },
     anim: (() => {
-      const lunge = { p: [0, 50], lA: { f: [30, 0] }, lB: { f: [-32, 6] }, lean: 0 };
+      // Los brazos quedan fijos adelante: lo que gira es el tronco (tw).
+      const lunge = { p: [0, 50], lA: { f: [30, 0] }, lB: { f: [-32, 6] }, lean: 0, aA: [90, 0], aB: [90, 0] };
+      const turned = { ...lunge, p: [0, 49], tw: 65 };
       return {
-        view: 'side', period: 3.2, thumb: 1,
-        keys: loop(
-          { ...lunge, aA: [90, 0], aB: [90, 0] },
-          { ...lunge, p: [0, 48], aA: [-85, 0], aB: [95, 0] },
-        ),
+        view: 'side', period: 3.6, thumb: 1,
+        keys: loop({ ...lunge, tw: 0 }, turned, turned, { ...lunge, tw: 0 }),
       };
     })(),
   },
@@ -414,6 +418,270 @@ export const EXERCISES = [
         ),
       };
     })(),
+  },
+
+  // ============================================================
+  // Estiramiento post partido: sostenidos estáticos, casi todos de pie.
+  // Las animaciones alternan dos poses muy parecidas (un vaivén leve).
+  // ============================================================
+
+  // ===== Piernas =====
+  {
+    id: 'est-gemelos',
+    name: 'Gemelos',
+    phase: 'inferior',
+    cue: 'Pierna de atrás estirada, talón en el piso',
+    sides: true,
+    steps: [
+      'Apoyá las manos en la reja o el blíndex.',
+      'Llevá una pierna atrás, estirada y con el talón apoyado.',
+      'Inclinate hacia adelante hasta sentir la tensión en el gemelo.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [-34, 0] }, lB: { f: [24, 0] } };
+      return {
+        view: 'side', period: 4,
+        keys: loop(
+          { p: [2, 68], lean: 24, aA: [78, 0], aB: [82, 0], ...legs },
+          { p: [5, 67], lean: 27, aA: [80, 0], aB: [84, 0], ...legs },
+        ),
+      };
+    })(),
+  },
+  {
+    id: 'est-isquios',
+    name: 'Isquiotibiales',
+    phase: 'inferior',
+    cue: 'Pierna adelante estirada, espalda larga',
+    sides: true,
+    steps: [
+      'Adelantá una pierna estirada, con el talón apoyado y la punta hacia arriba.',
+      'Flexioná apenas la pierna de atrás y llevá la cadera hacia atrás.',
+      'Inclinate con la espalda larga, sin encorvarte.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [26, 2] }, lB: { f: [-14, 0] } };
+      return {
+        view: 'side', period: 4, thumb: 1,
+        keys: loop(
+          { p: [-12, 67], lean: 52, aA: [35, 0], aB: [30, 5], ...legs },
+          { p: [-13, 66], lean: 58, aA: [32, 0], aB: [27, 5], ...legs },
+        ),
+      };
+    })(),
+  },
+  {
+    id: 'est-cuadriceps',
+    name: 'Cuádriceps',
+    phase: 'inferior',
+    cue: 'Talón al glúteo, rodillas juntas',
+    sides: true,
+    steps: [
+      'Apoyate con una mano para no perder el equilibrio.',
+      'Tomá el empeine y llevá el talón hacia el glúteo.',
+      'Rodillas juntas y cadera hacia adelante, sin arquear la espalda.',
+    ],
+    anim: {
+      view: 'side', period: 4,
+      keys: loop(
+        { lA: [-10, -150], lB: [0, 0], aA: [-30, 14], aB: [80, 0] },
+        { lA: [-16, -152], lB: [0, 0], aA: [-35, 14], aB: [80, 0] },
+      ),
+    },
+  },
+  {
+    id: 'est-flexor-cadera',
+    name: 'Flexor de cadera',
+    phase: 'inferior',
+    cue: 'Estocada baja, cadera hacia adelante',
+    sides: true,
+    steps: [
+      'Paso largo adelante y apoyá la rodilla de atrás (o dejala cerca del piso).',
+      'Llevá la cadera hacia adelante con el tronco derecho.',
+      'Subí los brazos para estirar más la parte de adelante de la cadera.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [36, 0] }, lB: { f: [-36, 4] } };
+      return {
+        view: 'side', period: 4,
+        keys: loop(
+          { p: [6, 44], lean: -6, aA: [178, 0], aB: [172, 0], ...legs },
+          { p: [10, 43], lean: -8, aA: [180, 0], aB: [174, 0], ...legs },
+        ),
+      };
+    })(),
+  },
+  {
+    id: 'est-gluteo',
+    name: 'Glúteo: rodilla al pecho',
+    phase: 'inferior',
+    cue: 'Abrazá la rodilla y llevala al pecho',
+    sides: true,
+    steps: [
+      'De pie, levantá una rodilla y abrazala con las dos manos.',
+      'Llevala hacia el pecho con la espalda derecha.',
+      'Si te cuesta el equilibrio, apoyá la espalda en la reja.',
+    ],
+    anim: {
+      view: 'side', period: 4,
+      keys: loop(
+        { lean: -3, lA: [112, -135], lB: [0, 0], aA: [50, -16], aB: [46, -14] },
+        { lean: -5, lA: [118, -138], lB: [0, 0], aA: [55, -18], aB: [51, -16] },
+      ),
+    },
+  },
+  {
+    id: 'est-aductores',
+    name: 'Aductores',
+    phase: 'inferior',
+    cue: 'Piernas abiertas, cargá el peso de un lado',
+    sides: true,
+    steps: [
+      'Separá bien los pies, con las puntas hacia adelante.',
+      'Flexioná una rodilla y llevá el peso hacia ese lado.',
+      'La otra pierna queda estirada: ahí se siente la tensión.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [-28, 0] }, lB: { f: [44, 0] }, aA: [-15, 50], aB: [15, -50] };
+      return {
+        view: 'front', period: 4,
+        keys: loop({ p: [-18, 50], lean: -4, ...legs }, { p: [-21, 47], lean: -5, ...legs }),
+      };
+    })(),
+  },
+
+  // ===== Tronco =====
+  {
+    id: 'est-lateral',
+    name: 'Inclinación lateral',
+    phase: 'tronco',
+    cue: 'Brazo arriba e inclinate hacia el otro lado',
+    sides: true,
+    steps: [
+      'Pies al ancho de hombros y una mano en la cintura.',
+      'Subí el otro brazo y llevalo por encima de la cabeza.',
+      'Inclinate de costado sin girar el tronco ni adelantar la cadera.',
+    ],
+    anim: (() => {
+      const base = { lA: { f: [-12, 0] }, lB: { f: [12, 0] }, aB: [35, -75] };
+      return {
+        view: 'front', period: 4, halo: true,
+        keys: loop(
+          { p: [-3, 75], lean: 20, aA: [165, -15], ...base },
+          { p: [-5, 75], lean: 25, aA: [162, -17], ...base },
+        ),
+      };
+    })(),
+  },
+  {
+    id: 'est-dorsal',
+    name: 'Espalda alta',
+    phase: 'tronco',
+    cue: 'Manos entrelazadas adelante, redondeá la espalda',
+    steps: [
+      'Entrelazá las manos y estirá los brazos hacia adelante.',
+      'Redondeá la parte alta de la espalda, como abrazando un árbol.',
+      'Dejá caer la cabeza y separá los omóplatos.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [4, 0] }, lB: { f: [-2, 0] } };
+      return {
+        view: 'side', period: 4,
+        keys: loop(
+          { p: [-4, 70], lean: 12, hd: 22, aA: [84, 0], aB: [80, 0], ...legs },
+          { p: [-6, 69], lean: 16, hd: 28, aA: [86, 0], aB: [82, 0], ...legs },
+        ),
+      };
+    })(),
+  },
+  {
+    id: 'est-pectoral',
+    name: 'Pectoral',
+    phase: 'tronco',
+    cue: 'Mano en la reja a la altura del hombro, girá el pecho',
+    sides: true,
+    steps: [
+      'Apoyá una mano en la reja, con el brazo estirado a la altura del hombro.',
+      'Da un paso adelante y girá el pecho hacia el lado contrario.',
+      'El hombro queda bajo, lejos de la oreja.',
+    ],
+    anim: (() => {
+      const legs = { lA: { f: [10, 0] }, lB: { f: [-8, 0] } };
+      return {
+        view: 'side', period: 4,
+        keys: loop(
+          { p: [2, 75], lean: 4, aA: [-95, 0], aB: [10, 12], ...legs },
+          { p: [5, 75], lean: 5, aA: [-101, 0], aB: [10, 12], ...legs },
+        ),
+      };
+    })(),
+  },
+
+  // ===== Brazos y hombros =====
+  {
+    id: 'est-hombro',
+    name: 'Hombro posterior',
+    phase: 'superior',
+    cue: 'Cruzá el brazo por delante del pecho',
+    sides: true,
+    steps: [
+      'Cruzá un brazo estirado por delante del pecho.',
+      'Con la otra mano, empujalo suavemente hacia el cuerpo.',
+      'Hombros bajos y sin girar el tronco.',
+    ],
+    anim: {
+      view: 'front', period: 4, halo: 'B',
+      keys: loop({ aA: [86, 0], aB: [25, 173] }, { aA: [90, 0], aB: [22, 176] }),
+    },
+  },
+  {
+    id: 'est-triceps',
+    name: 'Tríceps',
+    phase: 'superior',
+    cue: 'Codo arriba, mano entre los omóplatos',
+    sides: true,
+    steps: [
+      'Subí un brazo y doblá el codo, llevando la mano entre los omóplatos.',
+      'Con la otra mano, empujá el codo suavemente hacia atrás.',
+      'Mantené la cabeza derecha, sin adelantarla.',
+    ],
+    anim: {
+      view: 'front', period: 4, halo: 'B',
+      keys: loop({ aA: [-175, 195], aB: [170, 92] }, { lean: 3, aA: [-172, 198], aB: [168, 94] }),
+    },
+  },
+  {
+    id: 'est-antebrazo',
+    name: 'Antebrazo',
+    phase: 'superior',
+    cue: 'Brazo estirado, llevá los dedos hacia vos',
+    half: 'Ahora con la palma hacia abajo',
+    sides: true,
+    steps: [
+      'Estirá un brazo adelante con la palma hacia arriba.',
+      'Con la otra mano, llevá los dedos hacia abajo y hacia vos.',
+      'A mitad de tiempo, repetí con la palma hacia abajo.',
+    ],
+    anim: {
+      view: 'side', period: 4,
+      keys: loop({ aA: [86, 0], wA: -72, aB: [70, 22] }, { aA: [86, 0], wA: -84, aB: [70, 25] }),
+    },
+  },
+  {
+    id: 'est-cuello',
+    name: 'Cuello',
+    phase: 'superior',
+    cue: 'Llevá la oreja hacia el hombro',
+    sides: true,
+    steps: [
+      'Hombros relajados y mirada al frente.',
+      'Inclinación lenta de la cabeza: la oreja hacia el hombro.',
+      'Sin subir el hombro contrario ni girar la cabeza.',
+    ],
+    anim: {
+      view: 'front', period: 4,
+      keys: loop({ hd: 28 }, { hd: 36 }),
+    },
   },
 ];
 

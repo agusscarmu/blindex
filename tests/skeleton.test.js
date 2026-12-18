@@ -88,3 +88,40 @@ test('con piernas libres, ninguna punta de pie atraviesa el piso', () => {
   const j = computeJoints({ lA: [-4, -75], lB: [-4, -75] }, 'side');
   assert.ok(Math.min(j.toeA.y, j.toeB.y) >= -1e-6, `toe y ${Math.min(j.toeA.y, j.toeB.y)}`);
 });
+
+test('de perfil, la rotación del tronco abre los hombros y acorta los brazos que van adelante', () => {
+  const j = computeJoints({ tw: 60, aA: [90, 0], aB: [90, 0] }, 'side');
+  close(j.shoulderB.x - j.shoulderA.x, 2 * SEG.shoulderHalf * Math.sin(Math.PI / 3));
+  close(j.handA.x - j.shoulderA.x, (SEG.upperArm + SEG.forearm) * 0.5);
+});
+
+test('de perfil sin rotación los hombros coinciden', () => {
+  const j = computeJoints({ aA: [90, 0], aB: [90, 0] }, 'side');
+  close(j.shoulderA.x, j.shoulderB.x);
+});
+
+test('de perfil, al girar hacia el observador el brazo lejano pasa adelante del tronco', () => {
+  assert.ok(computeJoints({ aA: [90, 0], aB: [90, 0] }, 'side').depthB < 0);
+  assert.ok(computeJoints({ tw: 70, aA: [90, 0], aB: [90, 0] }, 'side').depthB > 0);
+});
+
+test('hd inclina la cabeza sin mover el cuello', () => {
+  const a = computeJoints({}, 'front'), b = computeJoints({ hd: 30 }, 'front');
+  close(b.neckEnd.x, a.neckEnd.x);
+  close(b.neckEnd.y, a.neckEnd.y);
+  close(b.head.x - b.neckEnd.x, SEG.head * Math.sin(Math.PI / 6));
+});
+
+test('la mano solo existe si la pose define la muñeca', () => {
+  assert.equal(computeJoints({}, 'side').tipA, undefined);
+  assert.equal(computeJoints({}, 'side').tipB, undefined);
+  const j = computeJoints({ aA: [90, 0], wA: -90 }, 'side'); // brazo adelante, mano hacia abajo
+  close(j.tipA.x, j.handA.x);
+  close(j.handA.y - j.tipA.y, SEG.hand);
+  assert.equal(j.tipB, undefined);
+});
+
+test('la mano acompaña a la figura cuando se apoya en el piso', () => {
+  const j = computeJoints({ aA: [90, 0], wA: 0, lift: 10 }, 'side');
+  close(j.tipA.y, j.handA.y);
+});

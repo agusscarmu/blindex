@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Pruebas de navegación (desarrollo)</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; padding: 12px; max-width: 900px; }
+    li.ok { color: #0a7a4b; } li.fail { color: #c0271d; }
+    iframe { width: 375px; height: 640px; border: 1px solid #ccc; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Pruebas de navegación</h1>
+  <p>Maneja la app real dentro de un marco y verifica a dónde lleva cada botón y el "atrás" del sistema.
+     Guarda y restaura los datos de <code>blindex:v1</code> de este origen.</p>
+  <p id="summary">Corriendo…</p>
+  <ol id="out"></ol>
+  <iframe id="app" title="app"></iframe>
+
+  <script type="module">
+    // Uso: npm run serve y abrir http://localhost:8765/dev/pruebas-navegacion.html
+    // en una pestaña NUEVA. El navegador guarda hasta 50 entradas de historial por
+    // pestaña; con el historial lleno descarta las que crean estas pruebas y los
+    // "atrás" terminan sacando a la pestaña de esta página.
+    const KEY = 'blindex:v1';
+    const backup = localStorage.getItem(KEY);
+    const frame = document.getElementById('app');
+    const wait = (ms = 120) => new Promise(r => setTimeout(r, ms));
+    let win, doc;
+
+    // Carga la app desde cero con los datos indicados.
+    async function boot(data = null) {
+      if (data) localStorage.setItem(KEY, JSON.stringify(data));
+      else localStorage.removeItem(KEY);
+      const loaded = new Promise(r => frame.addEventListener('load', r, { once: true }));
+      frame.src = `../index.html?t=${Date.now()}#/`;
+      await loaded;
+      await wait(250);
+      win = frame.contentWindow;
+      doc = win.document;
+      win.confirm = () => true;
+    }
+
+    const hash = () => win.location.hash.replace(/^#\/?/, '');
+    const store = () => JSON.parse(localStorage.getItem(KEY) || '{}');
+    const back = async () => { win.history.back(); await wait(250); };
+    async function click(sel) {
+      const el = doc.querySelector(sel);
+      if (!el) throw new Error(`no existe ${sel} en "${hash()}"`);
+      el.click();
+      await wait();
+    }
+    function eq(actual, expected, what) {
+      if (actual !== expected) throw new Error(`${what}: esperaba "${expected}" y salió "${actual}"`);
+    }
+
+    // Pasos reutilizables del flujo.
+    const setup = async () => {
+      await click('.btn-hero');
+      await click('[data-position="drive"]');
+      await click('[data-type="categoria"]');
+      await click('[data-value="6"]');
+      await click('[data-act="continue"]');
+      eq(hash(), 'partido/calor', 'después del armado');
+    };
+    const toPlay = async () => { await setup(); await click('[data-act="skip"]'); eq(hash(), 'partido/juego', 'al saltear la entrada en calor'); };
+    const toResult = async () => { await toPlay(); await click('[data-act="finish"]'); eq(hash(), 'partido/resultado', 'al finalizar'); };
+    const toStretch = async () => { await toResult(); await click('[data-act="save"]'); eq(hash(), 'partido/estirar', 'al guardar'); };
+    const digit = (set, side, n) => click(`[data-set="${set}"][data-side="${side}"][data-n="${n}"]`);
+    const finishedMatch = () => {
+      const now = new Date().toISOString();
+      return {
+        settings: {}, history: [], current: null,
+        matches: [{
+          id: 'm1', createdAt: now, stage: 'terminado', position: 'drive',
+          category: { type: 'categoria', value: 6 }, warmup: null,
+          startedAt: now, endedAt: now, sets: [], stretch: null,
+        }],
+      };
+    };
+
+    const tests = [];
+    const test = (name, fn) => tests.push({ name, fn });
+
+    test('Rutina suelta: salir del reproductor y volver con un toque por pantalla', async () => {
+      await boot();
+      await click('a[href="#/rutinas/calor"]');
+      await click('a[href="#/rutina/express"]');
+      await click('[data-act="start"]');
+      eq(hash(), 'jugar/express', 'reproductor');
+      await click('[data-act="close"]');
+      eq(hash(), 'rutina/express', 'al salir del reproductor');
+      await click('[data-act="back"]');
+      eq(hash(), 'rutinas/calor', 'primera flecha');
+      await click('[data-act="back"]');
+      eq(hash(), '', 'segunda flecha');
+    });
+
+    test('Editar un resultado: guardar vuelve al resumen y la flecha al inicio', async () => {
+      await boot(finishedMatch());
+      await click('.match-row');
+      eq(hash(), 'partido/resumen/m1', 'resumen');
+      await click('[data-act="edit"]');
+      eq(hash(), 'partido/resultado/m1', 'edición');
+      await digit(0, 'us', 6);
+      await digit(0, 'them', 2);
+      await click('[data-act="save"]');
+      eq(hash(), 'partido/resumen/m1', 'después de guardar');
+      eq(doc.querySelector('.score')?.textContent.trim(), '6-2', 'resultado mostrado');
+      await click('[data-act="back"]');
+      eq(hash(), '', 'flecha del resumen');
+    });
+
+    test('Flujo salteando todo: la flecha del resumen va al inicio', async () => {
+      await boot();
+      await toStretch();
+      await click('[data-act="skip"]');
+      eq(hash().startsWith('partido/resumen/'), true, 'llega al resumen');
+      await click('[data-act="back"]');
+      eq(hash(), '', 'flecha del resumen');
+    });
+
+    test('Flujo salteando todo: el "atrás" del sistema desde el resumen va al inicio', async () => {
+      await boot();
+      await toStretch();
+      await click('[data-act="skip"]');
+      await back();
+      eq(hash(), '', 'atrás del sistema');
+    });
+
+    test('Flujo con rutina de estiramiento: "atrás" desde el resumen va al inicio', async () => {
+      await boot();
+      await toStretch();
+      await click('a[href="#/rutina/estirar-rapido"]');
+      await click('[data-act="start"]');
+      eq(hash(), 'jugar/estirar-rapido', 'reproductor');
+      for (let i = 0; i < 6; i++) doc.querySelector('[data-act="next"]').click();
+      await wait(700);
+      eq(hash().startsWith('partido/resumen/'), true, 'llega al resumen');
+      await back();
+      eq(hash(), '', 'atrás del sistema');
+    });
+
+    test('Entrada en calor del partido: las flechas vuelven paso a paso', async () => {
+      await boot();
+      await setup();
+      await click('a[href="#/rutina/express"]');
+      eq(hash(), 'rutina/express', 'detalle de la rutina');
+      await click('[data-act="start"]');
+      eq(hash(), 'jugar/express', 'reproductor');
+      await click('[data-act="close"]');
+      eq(hash(), 'rutina/express', 'al salir del reproductor');
+      await click('[data-act="back"]');
+      eq(hash(), 'partido/calor', 'flecha del detalle');
+      await click('[data-act="back"]');
+      eq(hash(), 'partido/nuevo', 'flecha de la entrada en calor');
+      await click('[data-act="back"]');
+      eq(hash(), '', 'flecha del armado');
+      eq(store().current?.stage, 'calentamiento', 'el partido sigue en curso');
+    });
+
+    test('Resultado: los games cargados no se pierden al salir y volver', async () => {
+      await boot();
+      await toResult();
+      await digit(0, 'us', 6);
+      await digit(0, 'them', 4);
+      await back();
+      eq(hash(), '', 'atrás del sistema va al inicio');
+      await click('.match-banner');
+      eq(hash(), 'partido/resultado', 'continuar');
+      eq(doc.querySelectorAll('.digit[aria-pressed="true"]').length, 2, 'números marcados');
+    });
+
+    test('Resultado: no se guarda con un set a medio cargar', async () => {
+      await boot();
+      await toResult();
+      await digit(0, 'us', 6);
+      eq(doc.querySelector('[data-act="save"]').disabled, true, 'botón guardar deshabilitado');
+      await digit(0, 'them', 4);
+      eq(doc.querySelector('[data-act="save"]').disabled, false, 'botón guardar habilitado al completar');
+    });
+
+    test('Resultado: no se pueden cargar más de 5 sets', async () => {
+      await boot();
+      await toResult();
+      for (let i = 0; i < 4; i++) await click('[data-act="add"]');
+      eq(doc.querySelectorAll('.set').length, 5, 'sets');
+      const add = doc.querySelector('[data-act="add"]');
+      eq(win.getComputedStyle(add).display, 'none', 'botón "Agregar set"');
+      add.click();
+      await wait();
+      eq(doc.querySelectorAll('.set').length, 5, 'sets después de forzar el botón');
+    });
+
+    test('Reproductor: el "atrás" del sistema pide confirmación antes de salir', async () => {
+      await boot();
+      await click('a[href="#/rutinas/calor"]');
+      await click('a[href="#/rutina/express"]');
+      await click('[data-act="start"]');
+      eq(hash(), 'jugar/express', 'reproductor');
+      win.confirm = () => false;
+      await back();
+      await wait(250);
+      eq(hash(), 'jugar/express', 'sin confirmar, sigue en la rutina');
+      eq(!!doc.querySelector('.player'), true, 'el reproductor sigue en pantalla');
+      win.confirm = () => true;
+      await back();
+      await wait(250);
+      eq(hash(), 'rutina/express', 'al confirmar, sale');
+    });
+
+    test('Reproductor: la frase final por voz no se corta al terminar', async () => {
+      await boot();
+      const log = [];
+      Object.defineProperty(win, 'speechSynthesis', {
+        configurable: true,
+        value: { cancel: () => log.push('cancel'), speak: u => log.push(`speak:${u.text}`), getVoices: () => [], addEventListener() {} },
+      });
+      await click('a[href="#/rutinas/calor"]');
+      await click('a[href="#/rutina/express"]');
+      await click('[data-act="start"]');
+      for (let i = 0; i < 10; i++) doc.querySelector('[data-act="next"]').click();
+      await wait(700);
+      eq(hash(), 'listo/express', 'pantalla final');
+      eq(log[log.length - 1], 'speak:¡Listo! A jugar.', 'último evento de voz');
+    });
+
+    test('Reproductor: la primera pantalla dice "Preparate"', async () => {
+      await boot();
+      await click('a[href="#/rutinas/calor"]');
+      await click('a[href="#/rutina/express"]');
+      await click('[data-act="start"]');
+      eq(doc.querySelector('.player-kicker').textContent, 'Preparate', 'rótulo');
+      await click('[data-act="close"]');
+    });
+
+    for (const [stage, advance] of [['entrada en calor', setup], ['resultado', toResult], ['estiramiento', toStretch]]) {
+      test(`Se puede cancelar el partido en la etapa de ${stage}`, async () => {
+        await boot();
+        await advance();
+        await click('[data-act="cancel"]');
+        eq(hash(), '', 'vuelve al inicio');
+        eq(store().current ?? null, null, 'no queda partido en curso');
+        eq((store().matches || []).length, 0, 'no se guarda ningún partido');
+      });
+    }
+
+    const out = document.getElementById('out');
+    let passed = 0;
+    if (history.length > 5) {
+      document.getElementById('summary').textContent =
+        `No se corrió: esta pestaña ya tiene ${history.length} entradas de historial. Abrí la página en una pestaña nueva.`;
+      frame.remove();
+      tests.length = 0;
+    }
+    for (const { name, fn } of tests) {
+      const li = document.createElement('li');
+      try {
+        await fn();
+        li.className = 'ok';
+        li.textContent = `OK · ${name}`;
+        passed++;
+      } catch (err) {
+        li.className = 'fail';
+        li.textContent = `FALLA · ${name} → ${err.message}`;
+      }
+      out.append(li);
+    }
+    if (backup === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, backup);
+    frame.remove();
+    if (tests.length) document.getElementById('summary').textContent = `Resultado: ${passed} de ${tests.length} pasan`;
+  </script>
+</body>
+</html>

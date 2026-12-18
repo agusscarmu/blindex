@@ -12,13 +12,18 @@
 //   p: [x, h]     pelvis. h se usa solo si alguna pierna va apoyada (IK)
 //   lift          con piernas libres, altura del tobillo más bajo (saltos)
 //   lean          inclinación del tronco (de frente: inclinación lateral)
-//   tw            rotación del tronco sobre su eje (solo de frente)
+//   tw            rotación del tronco sobre su eje vertical. De frente, positivo
+//                 lleva el lado A hacia atrás. De perfil, positivo gira el pecho
+//                 hacia el observador (hacia el lado de la pierna A).
+//   hd            inclinación de la cabeza respecto del tronco
 //   aA, aB        brazos: [hombro, codo relativo]
+//   wA, wB        (opcional) flexión de la mano respecto del antebrazo; si está,
+//                 se dibuja la mano como un segmento corto
 //   lA, lB        piernas: [cadera, rodilla relativa] o { f: [x, y] } apoyada
 
 export const SEG = {
   torso: 44, neck: 6, head: 12.5,
-  upperArm: 27, forearm: 25,
+  upperArm: 27, forearm: 25, hand: 9,
   thigh: 38, shin: 38, foot: 11,
   shoulderHalf: 12, hipHalf: 7,
 };
@@ -27,8 +32,8 @@ const STANDING_H = SEG.thigh + SEG.shin;
 const FRONT_KNEE = 0.3;
 
 const DEFAULTS = {
-  side: { p: [0, STANDING_H], lift: 0, lean: 0, tw: 0, aA: [6, 14], aB: [-6, 14], lA: [0, 0], lB: [0, 0] },
-  front: { p: [0, STANDING_H], lift: 0, lean: 0, tw: 0, aA: [-10, 4], aB: [10, -4], lA: [-3, 0], lB: [3, 0] },
+  side: { p: [0, STANDING_H], lift: 0, lean: 0, tw: 0, hd: 0, aA: [6, 14], aB: [-6, 14], lA: [0, 0], lB: [0, 0] },
+  front: { p: [0, STANDING_H], lift: 0, lean: 0, tw: 0, hd: 0, aA: [-10, 4], aB: [10, -4], lA: [-3, 0], lB: [3, 0] },
 };
 
 export function normalizePose(pose, view = 'side') {
@@ -99,11 +104,14 @@ export function solveLeg(hip, target, bend = 1) {
 
 const isIK = leg => leg && !Array.isArray(leg) && Array.isArray(leg.f);
 
+// Cuánto se adelanta la mano respecto del hombro, en el plano del tronco.
+const reach = ([u, e]) => SEG.upperArm * Math.sin(rad(u)) + SEG.forearm * Math.sin(rad(u + e));
+
 export function computeJoints(pose, view = 'side') {
   const P = normalizePose(pose, view);
   const front = view === 'front';
-  const tw = front ? rad(P.tw) : 0;
-  const k = Math.cos(tw);
+  const tw = rad(P.tw);
+  const k = Math.cos(tw), s = Math.sin(tw);
   const anyIK = isIK(P.lA) || isIK(P.lB);
 
   const pelvis = { x: P.p[0], y: anyIK ? P.p[1] : 0 };
@@ -111,21 +119,30 @@ export function computeJoints(pose, view = 'side') {
   const across = { x: up.y, y: -up.x }; // perpendicular al tronco, hacia +x
   const top = add(pelvis, up, SEG.torso);
   const neckEnd = add(top, up, SEG.neck);
-  const head = add(neckEnd, up, SEG.head);
+  const headUp = { x: Math.sin(rad(P.lean + P.hd)), y: Math.cos(rad(P.lean + P.hd)) };
+  const head = add(neckEnd, headUp, SEG.head);
 
-  const sh = front ? SEG.shoulderHalf * k : 0;
+  // De frente, al rotar los hombros se acercan; de perfil se separan: el
+  // cercano (A) va hacia atrás y el lejano (B) hacia adelante.
+  const sh = SEG.shoulderHalf * (front ? k : s);
   const shoulderA = add(top, across, -sh);
   const shoulderB = add(top, across, sh);
 
-  const kx = front ? k : 1;
-  const arm = (shoulder, [u, e]) => {
+  // La componente horizontal de los brazos se acorta en perspectiva.
+  const kx = k;
+  const arm = (shoulder, [u, e], wrist) => {
     const d1 = dirOf(u), d2 = dirOf(u + e);
     const elbow = { x: shoulder.x + d1.x * kx * SEG.upperArm, y: shoulder.y + d1.y * SEG.upperArm };
     const hand = { x: elbow.x + d2.x * kx * SEG.forearm, y: elbow.y + d2.y * SEG.forearm };
-    return { elbow, hand };
+    let tip;
+    if (typeof wrist === 'number') {
+      const d3 = dirOf(u + e + wrist);
+      tip = { x: hand.x + d3.x * kx * SEG.hand, y: hand.y + d3.y * SEG.hand };
+    }
+    return { elbow, hand, tip };
   };
-  const armA = arm(shoulderA, P.aA);
-  const armB = arm(shoulderB, P.aB);
+  const armA = arm(shoulderA, P.aA, P.wA);
+  const armB = arm(shoulderB, P.aB, P.wB);
 
   const hh = front ? SEG.hipHalf : 0;
   const hipA = { x: pelvis.x - hh, y: pelvis.y };
@@ -164,13 +181,15 @@ export function computeJoints(pose, view = 'side') {
   const joints = {
     view, pelvis, top, neckEnd, head,
     shoulderA, shoulderB,
-    elbowA: armA.elbow, handA: armA.hand,
-    elbowB: armB.elbow, handB: armB.hand,
+    elbowA: armA.elbow, handA: armA.hand, tipA: armA.tip,
+    elbowB: armB.elbow, handB: armB.hand, tipB: armB.tip,
     hipA, hipB,
     kneeA: legA.knee, ankleA: legA.ankle, toeA: legA.toe,
     kneeB: legB.knee, ankleB: legB.ankle, toeB: legB.toe,
-    depthA: front ? -Math.sin(tw) : 1,
-    depthB: front ? Math.sin(tw) : -1,
+    // Profundidad (positivo = más cerca del observador que el tronco).
+    // De perfil se usa la de la mano: con el giro, el brazo lejano puede pasar adelante.
+    depthA: front ? -s : SEG.shoulderHalf * k + reach(P.aA) * s,
+    depthB: front ? s : -SEG.shoulderHalf * k + reach(P.aB) * s,
   };
 
   if (!anyIK) {

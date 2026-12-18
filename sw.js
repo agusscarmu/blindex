@@ -2,7 +2,7 @@
 // ARCHIVO GENERADO por dev/build-sw.mjs (npm run sw): no editar a mano.
 // VERSION es un hash del contenido: cualquier cambio fuerza la actualización.
 
-const VERSION = 'blindex-c2dfc1195f';
+const VERSION = 'blindex-a1deb886ba';
 const ASSETS = [
   './',
   './index.html',
@@ -15,7 +15,9 @@ const ASSETS = [
   './icons/icon.svg',
   './js/core/audio.js',
   './js/core/engine.js',
+  './js/core/flow.js',
   './js/core/format.js',
+  './js/core/match.js',
   './js/core/steps.js',
   './js/core/storage.js',
   './js/core/wakelock.js',
@@ -29,8 +31,14 @@ const ASSETS = [
   './js/views/done.js',
   './js/views/home.js',
   './js/views/icons.js',
+  './js/views/match-play.js',
+  './js/views/match-result.js',
+  './js/views/match-routine.js',
+  './js/views/match-setup.js',
+  './js/views/match-summary.js',
   './js/views/player.js',
   './js/views/routine.js',
+  './js/views/routines.js',
 ];
 
 self.addEventListener('install', event => {

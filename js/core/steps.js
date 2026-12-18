@@ -2,7 +2,7 @@
 // lineal de pasos que recorre el reproductor.
 //
 // Tipos de paso:
-//   prep   → "Prepárate": muestra el ejercicio que viene
+//   prep   → "Preparate": muestra el ejercicio que viene
 //   work   → el ejercicio en sí
 //   switch → pausa corta para cambiar de lado
 // side: 0 = sin lados, 1 = primer lado, 2 = segundo lado

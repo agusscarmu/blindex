@@ -42,3 +42,14 @@ test('sw.js está al día con los archivos actuales (si falla: npm run sw)', asy
   const { buildServiceWorker } = await import('../dev/build-sw.mjs');
   assert.equal(sw, buildServiceWorker());
 });
+
+test('las descripciones de la app hablan del partido, no solo de la entrada en calor', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const meta = page.match(/<meta name="description" content="([^"]*)"/)[1];
+  for (const [where, text] of [['manifest', manifest.description], ['index.html', meta], ['package.json', pkg.description]]) {
+    assert.match(text, /partido/i, where);
+    assert.doesNotMatch(text, /^Entrada en calor guiada/, where);
+  }
+});
