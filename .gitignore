@@ -1,0 +1,4 @@
+.DS_Store
+node_modules/
+dev/icon-shapes.json
+.claude/settings.local.json

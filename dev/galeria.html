@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Galería de figuras (desarrollo)</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    .frames { display: flex; gap: 4px; align-items: end; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+    .frames b { width: 90px; font-size: 12px; flex: none; }
+    .frames svg { width: 112px; height: 120px; flex: none; }
+  </style>
+</head>
+<body>
+  <div id="g"></div>
+  <script type="module">
+    // Uso: galeria.html → animaciones; galeria.html?frames → keyframes estáticos
+    import { EXERCISES } from '../js/data/exercises.js';
+    import { animatedFigure, createFigure } from '../js/figure/render.js';
+    import { normalizePose } from '../js/figure/skeleton.js';
+    const g = document.getElementById('g');
+    const frames = location.search.includes('frames');
+    if (!frames) g.className = 'gallery';
+    for (const ex of EXERCISES) {
+      const row = document.createElement(frames ? 'div' : 'figure');
+      row.className = `${frames ? 'frames' : ''} phase-${ex.phase}`;
+      if (frames) {
+        const label = document.createElement('b');
+        label.textContent = ex.name;
+        row.append(label);
+        for (const key of ex.anim.keys) {
+          const fig = createFigure(ex);
+          fig.draw(normalizePose(key, ex.anim.view));
+          row.append(fig.svg);
+        }
+      } else {
+        row.append(animatedFigure(ex).svg);
+        const cap = document.createElement('figcaption');
+        cap.textContent = ex.name;
+        row.append(cap);
+      }
+      g.append(row);
+    }
+  </script>
+</body>
+</html>
