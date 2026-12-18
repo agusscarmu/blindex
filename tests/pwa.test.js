@@ -53,3 +53,56 @@ test('las descripciones de la app hablan del partido, no solo de la entrada en c
     assert.doesNotMatch(text, /^Entrada en calor guiada/, where);
   }
 });
+
+// Ejecuta sw.js con un entorno falso de service worker y devuelve lo que
+// pidió precachear al instalarse.
+async function precacheRequests() {
+  const handlers = {};
+  const added = [];
+  class FakeRequest {
+    constructor(url, init = {}) { this.url = url; this.cache = init.cache ?? 'default'; }
+  }
+  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting() {}, clients: { claim() {} } };
+  const caches = { open: async () => ({ addAll: async list => { added.push(...list); } }) };
+  new Function('self', 'caches', 'Request', 'location', 'fetch', sw)(self, caches, FakeRequest, { origin: 'https://x' }, () => {});
+  let installed;
+  handlers.install({ waitUntil: p => { installed = p; } });
+  await installed;
+  return added;
+}
+
+test('al instalarse, el service worker pide cada archivo salteando la caché HTTP', async () => {
+  const requests = await precacheRequests();
+  // precached incluye './index.html' dos veces: en la lista y en el manejador de fetch.
+  assert.equal(requests.length, new Set(precached).size);
+  for (const r of requests) {
+    assert.equal(typeof r, 'object', 'tiene que ser un Request, no una URL suelta');
+    assert.equal(r.cache, 'reload', `${r.url} se pide con cache "${r.cache}"`);
+  }
+});
+
+test('la versión cubre la lógica del service worker, no solo los archivos de la app', async () => {
+  const { appFiles } = await import('../dev/build-sw.mjs');
+  const { createHash } = await import('node:crypto');
+  // Hash que saldría si la versión dependiera solo de los archivos.
+  const hash = createHash('sha256');
+  for (const f of appFiles()) hash.update(f).update(readFileSync(join(ROOT, f)));
+  const filesOnly = `blindex-${hash.digest('hex').slice(0, 10)}`;
+  assert.notEqual(sw.match(/const VERSION = '([^']+)'/)[1], filesOnly);
+});
+
+test('al activarse, el service worker borra solo cachés viejas de Blindex', async () => {
+  const handlers = {};
+  const deleted = [];
+  const version = sw.match(/const VERSION = '([^']+)'/)[1];
+  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting() {}, clients: { claim() {} } };
+  const caches = {
+    keys: async () => ['blindex-vieja', 'otra-app-v1', version],
+    delete: async key => { deleted.push(key); },
+  };
+  new Function('self', 'caches', 'Request', 'location', 'fetch', sw)(self, caches, class {}, { origin: 'https://x' }, () => {});
+  let activated;
+  handlers.activate({ waitUntil: p => { activated = p; } });
+  await activated;
+  assert.deepEqual(deleted, ['blindex-vieja']);
+});

@@ -20,13 +20,8 @@ export function appFiles() {
   return ['index.html', 'manifest.webmanifest', ...filesIn('css'), ...filesIn('icons'), ...filesIn('js')];
 }
 
-export function buildServiceWorker() {
-  const files = appFiles();
-  const hash = createHash('sha256');
-  for (const f of files) hash.update(f).update(readFileSync(join(ROOT, f)));
-  const version = `blindex-${hash.digest('hex').slice(0, 10)}`;
-
-  return `// Service worker: guarda la app en caché para que funcione sin conexión.
+// Código del service worker para una versión y una lista de archivos.
+const template = (version, files) => `// Service worker: guarda la app en caché para que funcione sin conexión.
 // ARCHIVO GENERADO por dev/build-sw.mjs (npm run sw): no editar a mano.
 // VERSION es un hash del contenido: cualquier cambio fuerza la actualización.
 
@@ -36,15 +31,23 @@ const ASSETS = [
 ${files.map(f => `  './${f}',`).join('\n')}
 ];
 
+// Al instalarse baja todos los archivos salteando la caché HTTP del navegador
+// (cache: 'reload'). Sin esto, un archivo bajado hace pocos minutos se
+// reutiliza aunque en el servidor ya haya una versión nueva, y la caché de la
+// versión nueva queda con archivos viejos adentro.
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(ASSETS)));
+  event.waitUntil(
+    caches.open(VERSION).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))),
+  );
   self.skipWaiting();
 });
 
+// Al activarse borra las versiones anteriores de Blindex. Solo las propias:
+// el origen (usuario.github.io) se comparte con otros proyectos de Pages.
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('blindex-') && k !== VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -66,6 +69,15 @@ self.addEventListener('fetch', event => {
   );
 });
 `;
+
+// La versión es un hash de los archivos de la app y de la lógica del propio
+// service worker: si cambia cualquiera de los dos, los celulares actualizan.
+export function buildServiceWorker() {
+  const files = appFiles();
+  const hash = createHash('sha256');
+  for (const f of files) hash.update(f).update(readFileSync(join(ROOT, f)));
+  hash.update(template('', files));
+  return template(`blindex-${hash.digest('hex').slice(0, 10)}`, files);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

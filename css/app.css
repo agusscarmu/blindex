@@ -24,6 +24,10 @@
   --fig-far: #aab0bd;
   --fig-paddle: #2d5be3;
 
+  /* Medidores de las estadísticas: un solo tono; el fondo es el mismo tono, más claro. */
+  --meter: #257de0;
+  --meter-track: #cce3fd;
+
   --radius: 22px;
   --radius-sm: 14px;
   --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -45,6 +49,8 @@
     --fig: #eef0f3;
     --fig-far: #5a606b;
     --fig-paddle: #d7f25a;
+    --meter: #338ced;
+    --meter-track: #1c3558;
     --activar: #ff8559;
     --movilidad: #35c2b1;
     --potencia: #8585ff;
@@ -194,7 +200,11 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 .tile strong { font-size: 1.05rem; line-height: 1.2; }
 .tile span { color: var(--muted); font-size: 0.9rem; }
 
-.section-title { margin: 30px 4px 10px; font-size: 1.05rem; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 30px 4px 10px; }
+.section-title { font-size: 1.05rem; }
+/* El enlace es la única entrada a las estadísticas: área táctil de 44 px sin mover el texto. */
+.section-link { display: flex; align-items: center; gap: 2px; min-height: 44px; margin: -12px -6px -12px 0; padding: 0 6px 0 14px; color: var(--muted); font-weight: 600; font-size: 0.95rem; }
+.section-link svg { width: 16px; height: 16px; }
 .empty { margin: 0 4px; color: var(--muted); line-height: 1.45; }
 
 .match-list { display: grid; gap: 8px; }
@@ -293,6 +303,40 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 16px; background: var(--surface); }
 .facts dt { color: var(--muted); white-space: nowrap; }
 .facts dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* ---------- Estadísticas ---------- */
+
+.stats .segmented { margin: 14px 0 4px; }
+.stats-empty { margin: 22px 4px 6px; }
+.stat-card { margin-top: 14px; padding: 18px 18px 16px; border-radius: var(--radius); background: var(--surface); }
+.stat-card h2 { font-size: 1.05rem; margin-bottom: 12px; }
+.stat-note { margin-top: 12px; color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+
+/* Cifra principal: una sola por pantalla, con cifras proporcionales. */
+.hero-figure { font-size: 3.4rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.hero-label { margin-top: 6px; color: var(--muted); }
+
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+.kpi { display: grid; gap: 2px; padding: 10px 4px; border-radius: 12px; background: var(--surface-2); text-align: center; }
+.kpi-value { font-size: 1.35rem; font-weight: 600; line-height: 1.1; }
+.kpi-label { color: var(--muted); font-size: 0.75rem; }
+
+/* Lista de medidores: nombre y cifra arriba, barra fina debajo. */
+.meter-row + .meter-row { margin-top: 16px; }
+.meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.meter-name { font-weight: 600; }
+.meter-fig { color: var(--muted); font-size: 0.95rem; text-align: right; }
+.meter-fig strong { color: var(--ink); font-weight: 600; }
+.meter { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--meter-track); overflow: hidden; }
+.meter i { display: block; height: 100%; min-width: 0; border-radius: 0 4px 4px 0; background: var(--meter); }
+.meter-sub { margin-top: 6px; color: var(--muted); font-size: 0.88rem; }
+
+.stat-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stat-table th, .stat-table td { padding: 9px 4px; text-align: right; border-top: 1px solid var(--line); }
+.stat-table thead th { border-top: 0; padding-top: 0; color: var(--muted); font-size: 0.82rem; font-weight: 500; }
+.stat-table th:first-child { text-align: left; }
+.stat-table abbr { text-decoration: none; }
+.stat-table tbody th { font-weight: 600; }
 
 /* ---------- Rutina ---------- */
 

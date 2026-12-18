@@ -14,6 +14,20 @@ let current = null;
 let pos = 0;            // posición de la entrada actual en el historial de la app
 let replacing = false;  // la navegación en curso reemplaza la entrada actual
 let restoring = false;  // se está deshaciendo una navegación que la vista rechazó
+let mountedPath = null; // ruta de la vista que está en pantalla
+const mountListeners = [];
+
+// Ruta de la vista que está realmente en pantalla. No siempre coincide con
+// location.hash: durante un "atrás" rechazado el hash cambia por un instante
+// mientras la vista sigue siendo la misma.
+export function currentPath() {
+  return mountedPath;
+}
+
+// Avisa cada vez que se monta una pantalla (no cuando una navegación se rechaza).
+export function onMount(fn) {
+  mountListeners.push(fn);
+}
 
 export function route(pattern, view) {
   const keys = [];
@@ -45,7 +59,7 @@ function resolve() {
   const path = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   for (const r of routes) {
     const m = path.match(r.re);
-    if (m) return { view: r.view, params: Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])) };
+    if (m) return { path, view: r.view, params: Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])) };
   }
   return null;
 }
@@ -61,6 +75,8 @@ export function startRouter(root) {
     current = next;
     root.replaceChildren(current.el);
     window.scrollTo(0, 0);
+    mountedPath = match.path;
+    for (const fn of mountListeners) fn(mountedPath);
   };
 
   const onNavigate = () => {

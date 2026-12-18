@@ -41,7 +41,12 @@ globalThis.history = {
   forward() { this.go(1); },
 };
 
-const { route, go, goBack, startRouter } = await import('../js/router.js');
+const { route, go, goBack, startRouter, onMount, currentPath } = await import('../js/router.js');
+const { createUpdater } = await import('../js/core/update.js');
+
+// Pantallas que el router avisa como montadas.
+const mounted = [];
+onMount(path => mounted.push(path));
 
 // Vistas falsas que registran cuántas veces se crean y se destruyen.
 const log = { created: {}, destroyed: {} };
@@ -70,6 +75,7 @@ beforeEach(() => {
   asked = 0;
   log.created = {};
   log.destroyed = {};
+  mounted.length = 0;
 });
 
 test('go agrega una entrada al historial y muestra la vista', () => {
@@ -162,4 +168,48 @@ test('después de un replace, "atrás" sigue yendo a la entrada correcta', () =>
   assert.equal(root.child, 'b');
   history.back();
   assert.equal(root.child, 'home');
+});
+
+test('el router avisa cada pantalla que monta y expone cuál está en pantalla', () => {
+  go('a');
+  go('b', { replace: true });
+  assert.deepEqual(mounted, ['a', 'b']);
+  assert.equal(currentPath(), 'b');
+});
+
+test('un "atrás" rechazado no cuenta como cambio de pantalla', () => {
+  go('guard');
+  mounted.length = 0;
+  allowLeave = false;
+  history.back();
+  assert.deepEqual(mounted, []);
+  assert.equal(currentPath(), 'guard');
+  allowLeave = true;
+  history.back();
+  assert.deepEqual(mounted, ['']);
+  assert.equal(currentPath(), '');
+});
+
+test('una vista que redirige solo avisa la pantalla final', () => {
+  go('redirect');
+  assert.deepEqual(mounted, ['b']);
+});
+
+test('con una actualización pendiente, cancelar el "atrás" no recarga la app', () => {
+  // Mismo cableado que js/main.js: el actualizador mira la pantalla montada.
+  let reloads = 0;
+  const updater = createUpdater({
+    hadController: true, isHome: () => currentPath() === '', reload: () => { reloads++; }, check() {},
+  });
+  onMount(() => updater.onNavigate());
+  go('guard');                 // a mitad de una rutina
+  updater.onControllerChange(); // llega una versión nueva
+  assert.equal(reloads, 0);
+  allowLeave = false;
+  history.back();              // gesto de volver, y elige quedarse
+  assert.equal(reloads, 0);
+  assert.equal(root.child, 'guard');
+  allowLeave = true;
+  history.back();              // ahora sí sale al inicio
+  assert.equal(reloads, 1);
 });

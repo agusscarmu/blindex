@@ -2,7 +2,7 @@
 // ARCHIVO GENERADO por dev/build-sw.mjs (npm run sw): no editar a mano.
 // VERSION es un hash del contenido: cualquier cambio fuerza la actualización.
 
-const VERSION = 'blindex-676af842d7';
+const VERSION = 'blindex-b5f03fa76d';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/core/flow.js',
   './js/core/format.js',
   './js/core/match.js',
+  './js/core/stats.js',
   './js/core/steps.js',
   './js/core/storage.js',
   './js/core/update.js',
@@ -40,17 +41,26 @@ const ASSETS = [
   './js/views/player.js',
   './js/views/routine.js',
   './js/views/routines.js',
+  './js/views/stats.js',
 ];
 
+// Al instalarse baja todos los archivos salteando la caché HTTP del navegador
+// (cache: 'reload'). Sin esto, un archivo bajado hace pocos minutos se
+// reutiliza aunque en el servidor ya haya una versión nueva, y la caché de la
+// versión nueva queda con archivos viejos adentro.
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(ASSETS)));
+  event.waitUntil(
+    caches.open(VERSION).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))),
+  );
   self.skipWaiting();
 });
 
+// Al activarse borra las versiones anteriores de Blindex. Solo las propias:
+// el origen (usuario.github.io) se comparte con otros proyectos de Pages.
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('blindex-') && k !== VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

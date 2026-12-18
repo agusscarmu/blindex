@@ -12,6 +12,17 @@ App de pádel (PWA) que acompaña el partido de punta a punta: lo armás, entrá
 
 En el inicio quedan los últimos partidos; tocando uno ves el resumen y podés editar el resultado o borrarlo. La entrada en calor y el estiramiento también se pueden hacer sueltos.
 
+## Estadísticas
+
+Desde el inicio, "Estadísticas" muestra, para todo el historial o para los últimos 90 o 30 días:
+
+- **Partidos:** jugados, ganados, perdidos, empatados y porcentaje de ganados (ganados sobre ganados más perdidos; los partidos sin resultado no cuentan).
+- **Por lado:** por partido (drive, revés, ambas) y por set. En los partidos jugados de ambos lados, cada set cuenta para el lado en que lo jugaste.
+- **Por categoría.**
+- **Entrada en calor y estiramiento:** en cuántos partidos los hiciste, sesiones totales (incluye las rutinas sueltas), tiempo y rutina más usada. Una rutina cuenta si hiciste al menos la mitad de los ejercicios.
+
+No se guarda nada extra: se calcula cada vez a partir de los partidos y las rutinas ya guardados.
+
 ## Las rutinas
 
 Una pantalla por ejercicio, con figura animada, timer, avance automático y avisos por voz o pitidos.
@@ -79,11 +90,12 @@ index.html, manifest.webmanifest, sw.js   PWA
 css/app.css                                estilos (modo claro y oscuro)
 js/main.js, js/router.js                   arranque y rutas (#/...)
 js/core/        lógica pura: partido (match.js), flujo entre etapas (flow.js),
+                estadísticas (stats.js), actualización de la app (update.js),
                 pasos de la rutina, motor del timer, formato, guardado local,
                 audio, pantalla encendida
 js/figure/      figura: esqueleto (poses, cinemática) y dibujo SVG animado
 js/data/        ejercicios y rutinas (entrada en calor y estiramiento)
-js/views/       pantallas: inicio, rutinas, reproductor, y las del partido (match-*.js)
+js/views/       pantallas: inicio, rutinas, reproductor, estadísticas, y las del partido (match-*.js)
 tests/          node --test
 dev/            servidor local, galería, generadores de sw.js e íconos
 docs/           diseño y plan de cada funcionalidad

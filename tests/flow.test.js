@@ -211,3 +211,8 @@ test('partidos con forma inválida se descartan al leer', () => {
   assert.equal(getCurrentMatch().id, 'x');
   assert.deepEqual(getCurrentMatch().sets, []);
 });
+
+test('el historial de rutinas guarda más de 300 sesiones', () => {
+  for (let i = 0; i < 350; i++) addSession({ routine: 'express', kind: 'calor', seconds: 300, skipped: 0 });
+  assert.equal(getHistory().length, 350);
+});

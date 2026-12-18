@@ -70,7 +70,10 @@ export function homeView() {
       <div class="home-hero">${hero()}</div>
       <div class="tiles"></div>
       <section class="matches">
-        <h2 class="section-title">Últimos partidos</h2>
+        <div class="section-head">
+          <h2 class="section-title">Últimos partidos</h2>
+          <a class="section-link" href="#/estadisticas">Estadísticas ${ICONS.chevron}</a>
+        </div>
         ${matches.length
           ? `<ul class="match-list">${matches.map(matchRow).join('')}</ul>`
           : '<p class="empty">Todavía no hay partidos. Cuando termines el primero, aparece acá.</p>'}

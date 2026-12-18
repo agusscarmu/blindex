@@ -10,7 +10,9 @@
 import { ACTIVE_STAGES } from './match.js';
 
 const KEY = 'blindex:v1';
-const MAX_HISTORY = 300;
+// Tope de sesiones guardadas. Es alto a propósito: las estadísticas de
+// "Todo" salen de este historial (a dos rutinas por partido, son 1000 partidos).
+const MAX_HISTORY = 2000;
 
 const empty = () => ({ settings: {}, history: [], current: null, matches: [] });
 
